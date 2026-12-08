@@ -36,10 +36,10 @@ typedef struct {
 
 typedef struct {
     uint32_t cmd, cmdsize;
-    uint64_t vmaddr, vmsize;
+    uint64_t vmaddr;
     uint64_t fileoff;
     uint32_t entry_id, reserved;
-} FilesetEntryCommand;
+} FilesetEntryCommand;   /* sizeof = 32; name string follows immediately */
 
 static uint32_t rd32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
@@ -74,6 +74,27 @@ static uint64_t find_kernel_offset(const uint8_t *data, uint64_t len, const char
     return 0;
 }
 
+/* The fileset container's LC_UNIXTHREAD holds the real boot PC. The nested
+ * com.apple.kernel's LC_UNIXTHREAD PC is an anon/PAC value (0xffffffe00ead8000)
+ * that lands outside RAM after relocation. */
+static uint64_t find_fileset_entry_pc(const uint8_t *data, uint64_t len) {
+    if (len < sizeof(MachHeader64)) return 0;
+    const MachHeader64 *mh = (const MachHeader64 *)data;
+    if (mh->magic != MH_MAGIC_64 || mh->filetype != MH_FILESET) return 0;
+    uint64_t off = sizeof(MachHeader64);
+    for (uint32_t i = 0; i < mh->ncmds && off + 8 <= len; i++) {
+        const uint8_t *cmd = data + off;
+        uint32_t cmdsize = rd32(cmd + 4);
+        if (cmdsize < 8 || off + cmdsize > len) break;
+        if (rd32(cmd) == LC_UNIXTHREAD && cmdsize >= 16 + 34 * 8) {
+            uint64_t pc = rd64(cmd + 16 + 32 * 8);
+            if (pc) return pc;
+        }
+        off += cmdsize;
+    }
+    return 0;
+}
+
 /* Copies every segment with file content into `ram`, and reports where the
  * entry point is. `ram_size` bounds the writes. */
 int macho_load_kernel(const uint8_t *data, uint64_t len, uint8_t *ram, uint64_t ram_size,
@@ -82,6 +103,8 @@ int macho_load_kernel(const uint8_t *data, uint64_t len, uint8_t *ram, uint64_t 
 
     const char *name = NULL;
     uint64_t base = find_kernel_offset(data, len, &name);
+    int is_fileset = (base != 0);
+    uint64_t fileset_entry_pc = is_fileset ? find_fileset_entry_pc(data, len) : 0;
     if (base == 0) {
         /* Not a fileset: treat the file itself as the kernel image. */
         base = 0;
@@ -133,7 +156,11 @@ int macho_load_kernel(const uint8_t *data, uint64_t len, uint8_t *ram, uint64_t 
             const SegmentCommand64 *sg = (const SegmentCommand64 *)cmd;
             if (sg->filesize > 0) {
                 uint64_t dst = sg->vmaddr + load_bias;
-                uint64_t src = base + sg->fileoff;
+                /* fileset nested image: segment fileoff is already relative to
+                 * the WHOLE kernelcache file, not to the nested image base.
+                 * Adding `base` again shifted __TEXT to 0x10000 and loaded
+                 * garbage, causing the boot spin at 0x3f9e6xx. */
+                uint64_t src = is_fileset ? sg->fileoff : (base + sg->fileoff);
                 if (dst < ram_size && src + sg->filesize <= len) {
                     uint64_t n = sg->filesize;
                     if (dst + n > ram_size) n = ram_size - dst;
@@ -156,6 +183,10 @@ int macho_load_kernel(const uint8_t *data, uint64_t len, uint8_t *ram, uint64_t 
         }
         off += cmdsize;
     }
+
+    /* For MH_FILESET use the container's LC_UNIXTHREAD PC; the nested
+     * com.apple.kernel PC is a bogus anon value outside RAM. */
+    if (fileset_entry_pc) entry = fileset_entry_pc + load_bias;
 
     if (entry == 0) entry = (text_vm ? text_vm : KERNEL_PHYS_BASE) + 0x1000;
     *entry_out = entry;
