@@ -20,6 +20,7 @@
 #include "ry_interp.h"
 #include "ry_framebuffer.h"
 #include "ry_dart.h"
+#include "ry_devices.h"
 
 #define BIT(x, n)       (((x) >> (n)) & 1u)
 #define BITS(x, hi, lo) (((x) >> (lo)) & ((1u << ((hi) - (lo) + 1)) - 1u))
@@ -127,7 +128,10 @@ int mmu_translate(RyInterp *in, uint64_t va, TransResult *out) {
      * The framebuffer MMIO window is also always reachable. */
     if (va < in->mem_size ||
         (va >= RY_FB_WINDOW_BASE && va < RY_FB_WINDOW_END) ||
-        (va >= RY_DART_BASE && va < RY_DART_BASE + RY_DART_SIZE)) {
+        (va >= RY_DART_BASE && va < RY_DART_BASE + RY_DART_SIZE) ||
+        (va >= RY_DP_BASE && va < RY_DP_BASE + RY_DP_SIZE) ||
+        (va >= RY_MT_BASE && va < RY_MT_BASE + RY_MT_SIZE) ||
+        (va >= RY_SEP_BASE && va < RY_SEP_BASE + RY_SEP_SIZE)) {
         out->ok = 1;
         out->pa = va;
         return 1;
@@ -157,6 +161,9 @@ int mmu_device_read(RyInterp *in, uint64_t pa, unsigned size, uint64_t *out) {
     }
     if (ry_fb_window_read(pa, size, out)) return 1;
     if (ry_dart_mmio_read(pa, size, out)) return 1;
+    if (ry_dp_mmio_read(pa, size, out)) return 1;
+    if (ry_mt_mmio_read(pa, size, out)) return 1;
+    if (ry_sep_mmio_read(pa, size, out)) return 1;
     return 0;
 }
 
@@ -176,5 +183,8 @@ int mmu_device_write(RyInterp *in, uint64_t pa, unsigned size, uint64_t v) {
     }
     if (ry_fb_window_write(pa, size, v)) return 1;
     if (ry_dart_mmio_write(pa, size, v)) return 1;
+    if (ry_dp_mmio_write(pa, size, v)) return 1;
+    if (ry_mt_mmio_write(pa, size, v)) return 1;
+    if (ry_sep_mmio_write(pa, size, v)) return 1;
     return 0;
 }

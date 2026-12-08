@@ -23,6 +23,7 @@
 #include "ry_macho.h"
 #include "ry_framebuffer.h"
 #include "ry_dart.h"
+#include "ry_devices.h"
 
 #if RY_HAVE_JIT
 #include "machine.h"
@@ -103,6 +104,7 @@ int ry_engine_init(uint64_t ram_bytes, int backend, RyEngineStatus *out) {
         ry_fb_init();
         ry_dart_init();
         ry_dart_set_memory(g_ram, g_ram_bytes);
+        ry_devices_reset();
         if (out) {
             out->ok = 1;
             out->ram_bytes = ram_bytes;
@@ -138,6 +140,7 @@ int ry_engine_init(uint64_t ram_bytes, int backend, RyEngineStatus *out) {
     ry_fb_init();
     ry_dart_init();
     ry_dart_set_memory(g_ram, g_ram_bytes);
+    ry_devices_reset();
     if (out) {
         out->ok = 1;
         out->ram_bytes = ram_bytes;
