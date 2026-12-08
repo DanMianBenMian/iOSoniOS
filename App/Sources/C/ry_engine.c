@@ -34,6 +34,9 @@
 
 static void (*g_uart_sink)(char);
 static uint64_t g_kernel_entry;
+static uint64_t g_kernel_len;
+static int g_kernel_segs;
+static int g_kernel_fileset;
 static int g_backend;                 /* RY_BACKEND_* */
 static int g_ready;
 
@@ -310,6 +313,9 @@ int ry_engine_boot_kernel(const void *data, uint64_t len, uint64_t max_insns,
         return rc;
     }
     g_kernel_entry = entry;
+    g_kernel_len = len;
+    g_kernel_segs = info.segments;
+    g_kernel_fileset = info.fileset;
 
     if (out) {
         out->ok = 1;
@@ -361,8 +367,12 @@ int ry_engine_boot_kernel(const void *data, uint64_t len, uint64_t max_insns,
             uint32_t i0 = g_interp->pc_sample_count > 0 ? g_interp->pc_sample_insn[0] : 0;
             uint32_t i1 = g_interp->pc_sample_count > 1 ? g_interp->pc_sample_insn[1] : 0;
             uint32_t i2 = g_interp->pc_sample_count > 2 ? g_interp->pc_sample_insn[2] : 0;
-            set_detail(out, "已执行 %llu 条（上限）pc=0x%llx；采样 %u/%u 不同 "
+            set_detail(out, "kc=%lluB entry=0x%llx segs=%d fs=%d | "
+                       "已执行 %llu 条（上限）pc=0x%llx；采样 %u/%u 不同 "
                        "[PC0=0x%llx:0x%x PC1=0x%llx:0x%x PC2=0x%llx:0x%x]",
+                       (unsigned long long)g_kernel_len,
+                       (unsigned long long)g_kernel_entry,
+                       g_kernel_segs, g_kernel_fileset,
                        (unsigned long long)g_interp->insns,
                        (unsigned long long)g_interp->cpu.pc,
                        distinct, g_interp->pc_sample_count,
