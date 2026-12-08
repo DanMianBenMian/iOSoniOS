@@ -573,8 +573,14 @@ int ry_interp_run(RyInterp *in, uint64_t stop_pc, uint64_t max_insns) {
     while (in->insns < max_insns) {
         if (stop_pc != 0 && in->cpu.pc == stop_pc) return RY_OK;
         /* Periodic PC sample, before stepping. */
-        if (in->pc_sample_count < 64 && (in->insns % every) == 0)
-            in->pc_samples[in->pc_sample_count++] = in->cpu.pc;
+        if (in->pc_sample_count < 64 && (in->insns % every) == 0) {
+            uint32_t w = 0;
+            if (in->cpu.pc + 4 <= in->mem_size)
+                memcpy(&w, in->mem + in->cpu.pc, 4);
+            in->pc_samples[in->pc_sample_count] = in->cpu.pc;
+            in->pc_sample_insn[in->pc_sample_count] = w;
+            in->pc_sample_count++;
+        }
         int rc = ry_interp_step(in);
         if (rc != RY_OK) return rc;
     }
@@ -598,4 +604,5 @@ void ry_interp_reset(RyInterp *in, uint64_t entry) {
     in->last_error = RY_OK;
     in->svc_imm = 0;
     in->svc_pc = 0;
+    in->pc_sample_count = 0;   /* don't leak selftest samples into boot */
 }

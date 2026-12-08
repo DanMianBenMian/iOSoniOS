@@ -59,6 +59,7 @@ typedef struct {
      * record a PC into a ring. Lets the UI tell "making progress" (many
      * distinct PCs) from "spinning in a loop" (few PCs repeated). */
     uint64_t pc_samples[64];
+    uint32_t pc_sample_insn[64];   /* instruction word at each sampled PC */
     uint32_t pc_sample_count;
     uint32_t pc_sample_every;
 } RyInterp;

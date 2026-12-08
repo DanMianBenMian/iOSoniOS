@@ -358,12 +358,17 @@ int ry_engine_boot_kernel(const void *data, uint64_t len, uint64_t max_insns,
             uint64_t p0 = g_interp->pc_sample_count > 0 ? g_interp->pc_samples[0] : 0;
             uint64_t p1 = g_interp->pc_sample_count > 1 ? g_interp->pc_samples[1] : 0;
             uint64_t p2 = g_interp->pc_sample_count > 2 ? g_interp->pc_samples[2] : 0;
-            set_detail(out, "已执行 %llu 条（上限）pc=0x%llx；PC采样 %u/%u 不同 [0x%llx 0x%llx 0x%llx]",
+            uint32_t i0 = g_interp->pc_sample_count > 0 ? g_interp->pc_sample_insn[0] : 0;
+            uint32_t i1 = g_interp->pc_sample_count > 1 ? g_interp->pc_sample_insn[1] : 0;
+            uint32_t i2 = g_interp->pc_sample_count > 2 ? g_interp->pc_sample_insn[2] : 0;
+            set_detail(out, "已执行 %llu 条（上限）pc=0x%llx；采样 %u/%u 不同 "
+                       "[PC0=0x%llx:0x%x PC1=0x%llx:0x%x PC2=0x%llx:0x%x]",
                        (unsigned long long)g_interp->insns,
                        (unsigned long long)g_interp->cpu.pc,
                        distinct, g_interp->pc_sample_count,
-                       (unsigned long long)p0, (unsigned long long)p1,
-                       (unsigned long long)p2);
+                       (unsigned long long)p0, i0,
+                       (unsigned long long)p1, i1,
+                       (unsigned long long)p2, i2);
         }
     } else if (run == RY_ERR_SVC) {
         if (out) set_detail(out, "执行 %llu 条后触发 SVC 0x%x @ 0x%llx",
