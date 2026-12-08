@@ -138,6 +138,25 @@ int ry_interp_step(RyInterp *in) {
         return RY_OK;
     }
 
+    /* ===== Pointer Authentication (arm64e PAC) =====
+     * The guest is arm64e (caps USR00): function pointers carry PAC tags and
+     * indirect calls use authenticated branches (braa/blraa). Our fake hardware
+     * has no PAC keys and does not need real signing — the same trick the
+     * Surface Duo iOS port uses when it strips PAC. So:
+     *   pacia/pacib/pacda/pacdb, autia / autib, xpaci / xpacd -> NOP
+     *   braa/brab/blraa/blrab/braaz/...                      -> plain BR/BLR
+     * Without this the very first indirect call in SpringBoard.framework hits
+     * RY_ERR_UNSUPPORTED. */
+    if ((insn & 0xfffff000) == 0xd5032000 ||
+        (insn & 0xfffff000) == 0xd5032400) {
+        /* PAC key-gen / auth family — lower 12 bits vary by key and Z bit. */
+        return RY_OK;
+    }
+    /* Authenticated branches (braa/blraa/brab/blrab/braaz/...) need NO special
+     * case: their opc/register fields are identical to plain BR/BLR
+     * (e.g. BRA X0 = 0xd61f081c, BR X0 = 0xd61f0000). The existing BR/BLR
+     * handler below already jumps to Rn and ignores the Rm/auth modifier bits. */
+
     /* ===== Unconditional branch (register): BR/BLR/RET/ERET/DRPS ===== */
     if ((insn & 0xfe000000) == 0xd6000000) {
         unsigned opc = BITS(insn, 24, 21);

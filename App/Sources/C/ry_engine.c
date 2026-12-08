@@ -22,6 +22,7 @@
 #include "ry_interp.h"
 #include "ry_macho.h"
 #include "ry_framebuffer.h"
+#include "ry_dart.h"
 
 #if RY_HAVE_JIT
 #include "machine.h"
@@ -100,6 +101,8 @@ int ry_engine_init(uint64_t ram_bytes, int backend, RyEngineStatus *out) {
         g_backend = RY_BACKEND_JIT;
         g_ready = 1;
         ry_fb_init();
+        ry_dart_init();
+        ry_dart_set_memory(g_ram, g_ram_bytes);
         if (out) {
             out->ok = 1;
             out->ram_bytes = ram_bytes;
@@ -133,6 +136,8 @@ int ry_engine_init(uint64_t ram_bytes, int backend, RyEngineStatus *out) {
     g_backend = RY_BACKEND_INTERP;
     g_ready = 1;
     ry_fb_init();
+    ry_dart_init();
+    ry_dart_set_memory(g_ram, g_ram_bytes);
     if (out) {
         out->ok = 1;
         out->ram_bytes = ram_bytes;
@@ -274,6 +279,7 @@ void ry_engine_shutdown(void) {
     if (g_interp) { free(g_interp); g_interp = NULL; }
     if (g_ram) { free(g_ram); g_ram = NULL; }
     ry_fb_shutdown();
+    ry_dart_shutdown();
     g_ready = 0;
     g_backend = RY_BACKEND_NONE;
     g_ram_bytes = 0;

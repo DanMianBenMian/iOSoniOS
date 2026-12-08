@@ -38,7 +38,7 @@ int  ry_fb_is_test_pattern(void);     /* 1 while no guest/driver wrote pixels */
 
 /* MMU framebuffer window: guest physical range reserved for the display.
  * Reads/writes in [RY_FB_WINDOW_BASE, +RY_FB_SIZE) map into the RGBA buffer. */
-#define RY_FB_WINDOW_BASE  0x300000000ull             /* 12 GiB, clear of RAM/UART/GIC */
+#define RY_FB_WINDOW_BASE  0x300000000ull             /* 12 GiB, clear of RAM/UART/GIC/DART */
 #define RY_FB_WINDOW_END   (RY_FB_WINDOW_BASE + RY_FB_SIZE)
 
 int  ry_fb_window_read (uint64_t pa, unsigned size, uint64_t *out);

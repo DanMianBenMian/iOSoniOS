@@ -19,6 +19,7 @@
 
 #include "ry_interp.h"
 #include "ry_framebuffer.h"
+#include "ry_dart.h"
 
 #define BIT(x, n)       (((x) >> (n)) & 1u)
 #define BITS(x, hi, lo) (((x) >> (lo)) & ((1u << ((hi) - (lo) + 1)) - 1u))
@@ -125,7 +126,8 @@ int mmu_translate(RyInterp *in, uint64_t va, TransResult *out) {
      * Early boot touches a few addresses before the tables are complete.
      * The framebuffer MMIO window is also always reachable. */
     if (va < in->mem_size ||
-        (va >= RY_FB_WINDOW_BASE && va < RY_FB_WINDOW_END)) {
+        (va >= RY_FB_WINDOW_BASE && va < RY_FB_WINDOW_END) ||
+        (va >= RY_DART_BASE && va < RY_DART_BASE + RY_DART_SIZE)) {
         out->ok = 1;
         out->pa = va;
         return 1;
@@ -154,6 +156,7 @@ int mmu_device_read(RyInterp *in, uint64_t pa, unsigned size, uint64_t *out) {
         return 1;
     }
     if (ry_fb_window_read(pa, size, out)) return 1;
+    if (ry_dart_mmio_read(pa, size, out)) return 1;
     return 0;
 }
 
@@ -172,5 +175,6 @@ int mmu_device_write(RyInterp *in, uint64_t pa, unsigned size, uint64_t v) {
         return 1;                                /* ignore */
     }
     if (ry_fb_window_write(pa, size, v)) return 1;
+    if (ry_dart_mmio_write(pa, size, v)) return 1;
     return 0;
 }
