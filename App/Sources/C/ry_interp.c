@@ -164,13 +164,16 @@ int ry_interp_step(RyInterp *in) {
         switch (opc) {
         case 0: cpu->pc = target; return RY_OK;                        /* BR */
         case 1: cpu->x[30] = pc + 4; cpu->pc = target; return RY_OK;    /* BLR */
-        case 2:                                                        /* RET */
-            /* Bare-metal: LR is zero, so RET means "program returned". Halt
-             * instead of jumping to address 0 and executing uninitialised
-             * zeros as instructions (which showed up as a bogus unsupported
-             * opcode 0x00000000 at pc=0x0 in the selftest). */
-            if (target == 0) return RY_ERR_HALT;
-            cpu->pc = target; return RY_OK;
+        case 2: {                                                      /* RET */
+            /* ARM64: RET <Rn> with Rn=31 means LR (x30), NOT the zero reg.
+             * The old code used X(31)=0, hit the "target==0 -> HALT" shortcut
+             * and stopped the guest after ~86 instructions at its first real
+             * function return (ret at 0x3f96674, Rn=31) — a FALSE halt that
+             * looked like "waiting for interrupts". */
+            uint64_t lr = (BITS(insn, 9, 5) == 31) ? cpu->x[30] : target;
+            if (lr == 0) return RY_ERR_HALT;   /* genuine top-level return */
+            cpu->pc = lr; return RY_OK;
+        }
         case 4: case 5:                                                /* ERET / DRPS */
             cpu->pc = cpu->elr_el1 ? cpu->elr_el1 : target;
             cpu->el = (unsigned)((cpu->spsr_el1 >> 2) & 3);
