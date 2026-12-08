@@ -569,8 +569,12 @@ int ry_interp_step(RyInterp *in) {
 }
 
 int ry_interp_run(RyInterp *in, uint64_t stop_pc, uint64_t max_insns) {
+    uint32_t every = in->pc_sample_every ? in->pc_sample_every : RY_PC_SAMPLE_EVERY;
     while (in->insns < max_insns) {
         if (stop_pc != 0 && in->cpu.pc == stop_pc) return RY_OK;
+        /* Periodic PC sample, before stepping. */
+        if (in->pc_sample_count < 64 && (in->insns % every) == 0)
+            in->pc_samples[in->pc_sample_count++] = in->cpu.pc;
         int rc = ry_interp_step(in);
         if (rc != RY_OK) return rc;
     }

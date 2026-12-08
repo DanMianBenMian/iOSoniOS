@@ -327,7 +327,19 @@ int ry_engine_boot_kernel(const void *data, uint64_t len, uint64_t max_insns,
     ry_interp_reset(g_interp, entry);
     g_interp->cpu.el = 1;
     g_interp->uart_byte = g_uart_sink;
+    g_interp->pc_sample_every = RY_PC_SAMPLE_EVERY;   /* boot diagnostics */
     int run = ry_interp_run(g_interp, 0, max_insns);
+
+    /* Summarise PC diversity: distinct sample PCs / total samples. Low ratio
+     * means the guest is spinning in a tight loop, high means it is making
+     * progress through real code. */
+    unsigned distinct = 0;
+    for (uint32_t i = 0; i < g_interp->pc_sample_count; i++) {
+        int seen = 0;
+        for (uint32_t j = 0; j < i; j++)
+            if (g_interp->pc_samples[j] == g_interp->pc_samples[i]) { seen = 1; break; }
+        if (!seen) distinct++;
+    }
 
     if (run == RY_ERR_UNSUPPORTED) {
         if (out) set_detail(out, "执行 %llu 条后遇到未实现指令 0x%08x @ 0x%llx",
@@ -341,9 +353,18 @@ int ry_engine_boot_kernel(const void *data, uint64_t len, uint64_t max_insns,
                             (unsigned long long)g_interp->fault_pa,
                             g_interp->perm_fault ? "（写只读页）" : "");
     } else if (run == RY_ERR_LIMIT) {
-        if (out) set_detail(out, "已执行 %llu 条指令（到达上限）pc=0x%llx",
-                            (unsigned long long)g_interp->insns,
-                            (unsigned long long)g_interp->cpu.pc);
+        if (out) {
+            /* First 3 sampled PCs, for spin detection. */
+            uint64_t p0 = g_interp->pc_sample_count > 0 ? g_interp->pc_samples[0] : 0;
+            uint64_t p1 = g_interp->pc_sample_count > 1 ? g_interp->pc_samples[1] : 0;
+            uint64_t p2 = g_interp->pc_sample_count > 2 ? g_interp->pc_samples[2] : 0;
+            set_detail(out, "已执行 %llu 条（上限）pc=0x%llx；PC采样 %u/%u 不同 [0x%llx 0x%llx 0x%llx]",
+                       (unsigned long long)g_interp->insns,
+                       (unsigned long long)g_interp->cpu.pc,
+                       distinct, g_interp->pc_sample_count,
+                       (unsigned long long)p0, (unsigned long long)p1,
+                       (unsigned long long)p2);
+        }
     } else if (run == RY_ERR_SVC) {
         if (out) set_detail(out, "执行 %llu 条后触发 SVC 0x%x @ 0x%llx",
                             (unsigned long long)g_interp->insns,

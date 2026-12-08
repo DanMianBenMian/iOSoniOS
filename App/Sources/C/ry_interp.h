@@ -54,7 +54,15 @@ typedef struct {
     uint64_t fault_pa;      /* last faulting physical address */
     uint64_t fault_va;      /* last faulting virtual address */
     int perm_fault;         /* last access was a write to a read-only page */
+
+    /* PC sampling for boot diagnostics: every SAMPLE_EVERY instructions we
+     * record a PC into a ring. Lets the UI tell "making progress" (many
+     * distinct PCs) from "spinning in a loop" (few PCs repeated). */
+    uint64_t pc_samples[64];
+    uint32_t pc_sample_count;
+    uint32_t pc_sample_every;
 } RyInterp;
+#define RY_PC_SAMPLE_EVERY 131072u
 
 /* One translation descriptor walk. */
 typedef struct {
